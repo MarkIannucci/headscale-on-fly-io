@@ -1,8 +1,9 @@
-# Named stages so Dependabot can update each image.
+# Named stages so Dependabot can update each image. Pin patch versions: its PRs
+# are what trigger a rebuild and deploy.
 FROM ghcr.io/juanfont/headscale:0.29.8 AS headscale
 FROM litestream/litestream:0.5.21 AS litestream
 
-FROM alpine:3.25
+FROM alpine:3.25.1
 RUN apk add --no-cache ca-certificates
 
 COPY --from=headscale /ko-app/headscale /usr/local/bin/headscale
