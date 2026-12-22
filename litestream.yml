@@ -1,0 +1,15 @@
+# Streams the headscale database to a Tigris bucket. `fly storage create` sets
+# BUCKET_NAME and the AWS credentials as secrets.
+dbs:
+  - path: /var/lib/headscale/db.sqlite
+    replica:
+      type: s3
+      bucket: ${BUCKET_NAME}
+      path: headscale
+      endpoint: ${LITESTREAM_ENDPOINT:-https://fly.storage.tigris.dev}
+      region: auto
+
+# Keep a week of history, so a mistake can be undone.
+snapshot:
+  interval: 24h
+  retention: 168h

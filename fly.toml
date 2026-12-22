@@ -2,10 +2,13 @@
 app = "headscale-on-fly-io"
 primary_region = "sjc"
 
-[[mounts]]
-  source = "headscale_data"
-  destination = "/var/lib/headscale"
-  initial_size = "1gb"
+# Time to send the last database changes to the bucket on shutdown.
+kill_timeout = "30s"
+
+# Replace the machine in place. Never run two at once: both would write to the
+# same backup.
+[deploy]
+  strategy = "rolling"
 
 [http_service]
   internal_port = 8080

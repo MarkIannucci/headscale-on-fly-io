@@ -13,8 +13,8 @@ metrics_listen_addr: 127.0.0.1:9090
 grpc_listen_addr: 127.0.0.1:50443
 grpc_allow_insecure: false
 
-# /var/lib/headscale is the Fly volume, so the key and database survive deploys.
-# The key is generated on first start.
+# start.sh writes the key from a Fly secret, and Litestream restores the
+# database from the bucket. Nothing on the machine's disk survives a restart.
 noise:
   private_key_path: /var/lib/headscale/noise_private.key
 
