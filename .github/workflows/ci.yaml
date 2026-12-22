@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    # Each deploy restarts the server, so skip changes that don't affect it.
+    paths-ignore:
+      - "**.md"
+      - LICENSE
+      - .devcontainer/**
+      - .github/dependabot.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The main ruleset requires this check by name.
+    name: Recovery test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t headscale-test .
+      - run: test/recovery.sh headscale-test
+
+  deploy:
+    name: Deploy to Fly
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One deploy at a time, and never stop one partway through.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Newer than the last tagged release, which runs on an outdated Node.
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master
+        with:
+          version: 0.5.33
+
+      # Fails if the machine doesn't pass its health check.
+      - run: flyctl deploy --remote-only --ha=false
+
+      - name: Check for exactly one healthy machine
+        run: |
+          flyctl machine list --json > machines.json
+          jq '[.[] | {id, state, checks: [.checks[]?.status]}]' machines.json
+          jq -e 'length == 1 and .[0].state == "started"
+            and (.[0].checks | length > 0 and all(.[]; .status == "passing"))' machines.json
+
+      - name: Check the public URL
+        run: |
+          url=$(sed -n 's/^server_url: *//p' config.yaml)
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors --max-time 10 "$url/health"
