@@ -1,17 +1,16 @@
-FROM alpine
+# Named stages so Dependabot can update each image.
+FROM ghcr.io/juanfont/headscale:0.29.8 AS headscale
+FROM litestream/litestream:0.5.21 AS litestream
 
-COPY --from=ghcr.io/juanfont/headscale:0.18.0 /bin/headscale /bin/headscale
+FROM alpine:3.23
+RUN apk add --no-cache ca-certificates
 
-COPY --from=flyio/litefs:0.3 /usr/local/bin/litefs /usr/local/bin/litefs
-
+COPY --from=headscale /ko-app/headscale /usr/local/bin/headscale
+COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 COPY config.yaml /etc/headscale/config.yaml
-COPY litefs.yml /etc/litefs.yml
-COPY start-litefs /etc/start-litefs
+COPY litestream.yml /etc/litestream.yml
+COPY --chmod=755 start.sh /usr/local/bin/start.sh
 
-EXPOSE 8080/tcp 9090/tcp
+EXPOSE 8080/tcp
 
-ENV PATH="${PATH}:/usr/local/bin"
-
-RUN apk add fuse bash
-
-CMD ["headscale"]
+CMD ["start.sh"]

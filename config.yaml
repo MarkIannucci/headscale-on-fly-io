@@ -1,0 +1,67 @@
+---
+# Only settings that matter for this deployment are listed. For every option see
+# https://github.com/juanfont/headscale/blob/v0.29.8/config-example.yaml
+
+# The URL clients connect to. Must match `app` in fly.toml.
+server_url: https://headscale-on-fly-io.fly.dev
+
+# Fly's proxy terminates TLS and forwards plain HTTP to this port.
+listen_addr: 0.0.0.0:8080
+
+# Reachable only from inside the machine.
+metrics_listen_addr: 127.0.0.1:9090
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+
+# start.sh writes the key from a Fly secret, and Litestream restores the
+# database from the bucket. Nothing on the machine's disk survives a restart.
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+
+database:
+  type: sqlite
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+    write_ahead_log: true
+
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+# Use Tailscale's public relays when a direct connection isn't possible.
+derp:
+  server:
+    enabled: false
+  urls:
+    - https://controlplane.tailscale.com/derpmap/default
+  auto_update_enabled: true
+  update_frequency: 3h
+
+# Nodes are reachable as <hostname>.tailnet.internal. All other lookups keep
+# using each device's own DNS servers.
+dns:
+  magic_dns: true
+  base_domain: tailnet.internal
+  override_local_dns: false
+  nameservers:
+    global: []
+
+# No policy file: every node can reach every other node.
+policy:
+  mode: file
+  path: ""
+
+# Dependabot tracks releases; the built-in check also announces alphas.
+disable_check_updates: true
+
+log:
+  level: info
+  format: text
+
+# Don't have clients send logs to Tailscale Inc.
+logtail:
+  enabled: false
+
+unix_socket: /var/run/headscale/headscale.sock
+unix_socket_permission: "0770"
