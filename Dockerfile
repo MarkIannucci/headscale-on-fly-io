@@ -2,7 +2,7 @@
 FROM ghcr.io/juanfont/headscale:0.29.8 AS headscale
 FROM litestream/litestream:0.5.21 AS litestream
 
-FROM alpine:3.23
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates
 
 COPY --from=headscale /ko-app/headscale /usr/local/bin/headscale
