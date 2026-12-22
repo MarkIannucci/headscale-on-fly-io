@@ -31,6 +31,19 @@ replacing the key means reconnecting every device. Then:
 **Never run more than one machine.** `--ha=false` stops Fly from adding a second
 one, which would write to the same backup and could corrupt it.
 
+## CI
+
+Every pull request builds the image and runs `test/recovery.sh`, which kills the
+server and checks that its data comes back from a bucket. To run it locally:
+
+    docker build -t headscale-test . && test/recovery.sh headscale-test
+
+Merging to `main` runs the test again and then deploys, which takes the server
+down for about 10 seconds. Changes to docs alone don't deploy. The `FLY_API_TOKEN`
+secret is limited to this app and expires after a year. To replace it:
+
+    fly tokens create deploy -x 8760h | gh secret set FLY_API_TOKEN
+
 ## Recovery
 
 If the machine is lost, run `fly deploy --ha=false` again. If the bucket can't
