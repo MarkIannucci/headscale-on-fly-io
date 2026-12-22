@@ -2,8 +2,8 @@
 # Only settings that matter for this deployment are listed. For every option see
 # https://github.com/juanfont/headscale/blob/v0.29.8/config-example.yaml
 
-# The URL clients connect to. Must match `app` in fly.toml.
-server_url: https://headscale-on-fly-io.fly.dev
+# server_url, the address clients connect to, is set by start.sh from the name of
+# the Fly app, so that the name stays out of this public repo.
 
 # Fly's proxy terminates TLS and forwards plain HTTP to this port.
 listen_addr: 0.0.0.0:8080

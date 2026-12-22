@@ -30,6 +30,7 @@ key=$(docker run --rm "$image" headscale generate private-key 2>/dev/null | tail
 # start NAME S3_HOST
 start() {
   docker run -d --name "$1" --network "$run" --memory 256m \
+    -e FLY_APP_NAME=headscale-test \
     -e BUCKET_NAME=headscale-test \
     -e AWS_ACCESS_KEY_ID=testkey \
     -e AWS_SECRET_ACCESS_KEY=testsecret \

@@ -10,6 +10,9 @@ set -eu
 # Tigris-specific settings.
 unset AWS_ENDPOINT_URL_S3
 
+# Fly sets FLY_APP_NAME on every machine.
+export HEADSCALE_SERVER_URL="https://${FLY_APP_NAME:?is not set}.fly.dev"
+
 umask 077
 mkdir -p /var/lib/headscale
 printf '%s' "$HEADSCALE_NOISE_PRIVATE_KEY" > /var/lib/headscale/noise_private.key

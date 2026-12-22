@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time on main, and never stop one partway through.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   test:
     # The main ruleset requires this check by name.
@@ -28,17 +33,14 @@ jobs:
       - run: docker build -t headscale-test .
       - run: test/recovery.sh headscale-test
 
-  deploy:
-    name: Deploy to Fly
+  staging:
+    name: Staging
     if: github.event_name == 'push'
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # One deploy at a time, and never stop one partway through.
-    concurrency:
-      group: deploy
-      cancel-in-progress: false
+    timeout-minutes: 20
     env:
+      FLY_APP: headscale-on-fly-io
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,17 +51,65 @@ jobs:
         with:
           version: 0.5.33
 
-      # Fails if the machine doesn't pass its health check.
-      - run: flyctl deploy --remote-only --ha=false
+      - run: flyctl deploy -a "$FLY_APP" --remote-only --ha=false
+      # Deploying to a stopped machine doesn't necessarily start it.
+      - name: Start the machine
+        run: |
+          id=$(flyctl machine list -a "$FLY_APP" --json | jq -r '.[0].id')
+          flyctl machine start "$id" -a "$FLY_APP"
+      - run: test/staging.sh "$FLY_APP"
+
+      - name: Stop the machine
+        if: always()
+        run: |
+          for id in $(flyctl machine list -a "$FLY_APP" --json | jq -r '.[].id'); do
+            flyctl machine stop "$id" -a "$FLY_APP" --wait-timeout 60s
+          done
+          flyctl machine list -a "$FLY_APP" --json | jq -e 'all(.[]; .state == "stopped")'
+
+  production:
+    name: Production
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only main can read this environment's secrets.
+    environment: production
+    # These logs are public. GitHub masks the app's name but not its addresses,
+    # so keep all output in a file and print only the result.
+    env:
+      FLY_APP: ${{ secrets.PROD_FLY_APP }}
+      FLY_API_TOKEN: ${{ secrets.PROD_FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master
+        with:
+          version: 0.5.33
+
+      - name: Deploy
+        run: |
+          if ! flyctl deploy -a "$FLY_APP" --remote-only --ha=false >"$RUNNER_TEMP/deploy.log" 2>&1; then
+            echo "Deploy failed. See the app's logs on Fly."
+            exit 1
+          fi
+          echo "Deployed"
 
       - name: Check for exactly one healthy machine
         run: |
-          flyctl machine list --json > machines.json
-          jq '[.[] | {id, state, checks: [.checks[]?.status]}]' machines.json
-          jq -e 'length == 1 and .[0].state == "started"
-            and (.[0].checks | length > 0 and all(.[]; .status == "passing"))' machines.json
+          if ! flyctl machine list -a "$FLY_APP" --json 2>/dev/null | jq -e 'length == 1
+              and .[0].state == "started"
+              and (.[0].checks | length > 0 and all(.[]; .status == "passing"))' >/dev/null 2>&1; then
+            echo "Expected exactly one started machine with passing health checks."
+            exit 1
+          fi
+          echo "One healthy machine"
 
       - name: Check the public URL
         run: |
-          url=$(sed -n 's/^server_url: *//p' config.yaml)
-          curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors --max-time 10 "$url/health"
+          if ! curl --fail --silent --retry 10 --retry-delay 3 --retry-all-errors --max-time 10 \
+              "https://$FLY_APP.fly.dev/health" >/dev/null 2>&1; then
+            echo "The public health check did not respond."
+            exit 1
+          fi
+          echo "Public URL is healthy"
