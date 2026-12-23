@@ -3,8 +3,9 @@
 FROM ghcr.io/juanfont/headscale:0.29.8 AS headscale
 FROM litestream/litestream:0.5.21 AS litestream
 
-FROM alpine:3.25.1
-RUN apk add --no-cache ca-certificates
+# Wolfi's free tier has only a "latest" tag, so the digest is the version. Each
+# rebuild carries the current package patches. Includes CA certificates.
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
 
 COPY --from=headscale /ko-app/headscale /usr/local/bin/headscale
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream

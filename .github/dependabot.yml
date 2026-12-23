@@ -8,7 +8,14 @@ updates:
   - package-ecosystem: "docker" # See documentation for possible values
     directory: "/" # Location of package manifests
     schedule:
-      interval: "weekly"
+      # Every day; "daily" would skip weekends.
+      interval: "cron"
+      cronjob: "17 13 * * *" # UTC
+    # Dependabot waits 3 days after a release by default. Wolfi's "latest" can be
+    # rebuilt more often than that, so it might never be old enough to update.
+    cooldown:
+      exclude:
+        - "chainguard/wolfi-base"
   - package-ecosystem: "github-actions"
     directory: "/.github/workflows"
     schedule:

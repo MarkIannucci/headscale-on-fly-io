@@ -42,8 +42,8 @@ start() {
 start_app() {
   start "$run-app" "$run-s3"
   for _ in $(seq 60); do
-    health=$(docker exec "$run-app" wget -qO- http://127.0.0.1:8080/health 2>/dev/null || true)
-    if [[ $health == *pass* ]]; then
+    health=$(headscale health -o json 2>/dev/null || true)
+    if [[ $health == *true* ]]; then
       return
     fi
     running "$run-app" || fail "headscale exited during startup" "$run-app"
