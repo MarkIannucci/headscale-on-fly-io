@@ -24,7 +24,7 @@ jobs:
     permissions:
       actions: write # start CI
       contents: write # merge
-      pull-requests: read
+      pull-requests: write # merge
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -62,7 +62,7 @@ jobs:
         if: steps.check.outputs.pr
         env:
           PR: ${{ steps.check.outputs.pr }}
-        run: gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" -f sha="$SHA" -f merge_method=merge
+        run: gh pr merge "$PR" --merge --match-head-commit "$SHA"
 
       # GitHub doesn't start workflows for a push made with this token, so start
       # CI here.
