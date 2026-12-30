@@ -6,7 +6,7 @@ FROM litestream/litestream:0.5.21@sha256:6b1f965e3f8d6bc6b8b6664f956526b340e10b5
 
 # Wolfi's free tier has only a "latest" tag, so the digest is the version. Each
 # rebuild carries the current package patches. Includes CA certificates.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:c9fed9cbb8ca6037d15ebc1f6d5f04fbc19be26b558e8f678396a9ada2651f32
 
 COPY --from=headscale /ko-app/headscale /usr/local/bin/headscale
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
