@@ -19,10 +19,19 @@ fail() {
 machine=$(flyctl machine list -a "$app" --json | jq -r 'if length == 1 then .[0].id else empty end')
 [ -n "$machine" ] || fail "expected exactly one machine"
 
-# flyctl exits 0 even when the remote command fails, so check its exit code.
+# flyctl exits 0 even when the remote command fails, so check its exit code. When
+# flyctl itself fails, Fly couldn't run the command or lost its result. That can
+# happen on a healthy machine, so try again.
 headscale() {
-  local result
-  result=$(flyctl machine exec "$machine" "headscale $*" -a "$app" --json)
+  local result attempt
+  for attempt in 1 2 3; do
+    if result=$(flyctl machine exec "$machine" "headscale $*" -a "$app" --json); then break; fi
+    if [ "$attempt" = 3 ]; then
+      echo "headscale $1 $2: flyctl failed 3 times" >&2
+      return 1
+    fi
+    sleep 2
+  done
   if [ "$(jq -r '.exit_code // 0' <<<"$result")" != 0 ]; then
     echo "headscale $1 $2 failed: $(jq -r '.stderr // ""' <<<"$result")" >&2
     return 1
