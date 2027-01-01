@@ -1,0 +1,45 @@
+name: Remind about Dependabot PRs
+
+# Comments once on each Dependabot PR that has been open for 3 days. Skips Wolfi
+# updates, which merge-wolfi.yaml merges.
+on:
+  schedule:
+    - cron: "23 14 * * *" # UTC, about an hour after Dependabot runs
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  remind:
+    name: Remind
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # read PRs and comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MARKER: "<!-- dependabot-reminder -->" # finds earlier reminders
+    steps:
+      - name: Comment on PRs open for 3 days
+        shell: bash # stop if an API call in a pipe fails
+        run: |
+          prs=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f base=main -F per_page=100 |
+            jq -r '.[]
+              | select(.user.login == "dependabot[bot]")
+              | select(.head.ref | startswith("dependabot/docker/chainguard/wolfi-base-") | not)
+              | select((.created_at | fromdate) <= now - 3 * 24 * 60 * 60)
+              | .number')
+          for pr in $prs; do
+            reminded=$(gh api --paginate "repos/$GH_REPO/issues/$pr/comments?per_page=100" |
+              jq -r '.[]
+                | select(.user.login == "github-actions[bot]" and (.body | contains(env.MARKER)))
+                | .id')
+            if [ -n "$reminded" ]; then
+              echo "#$pr already has a reminder"
+              continue
+            fi
+            gh pr comment "$pr" --body "@$GITHUB_REPOSITORY_OWNER, this PR has been open for three days. Can you review it?
+
+          $MARKER"
+          done

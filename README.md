@@ -49,7 +49,8 @@ Merging to `main` then:
    about 10 seconds.
 
 Dependabot opens a PR for each image update. Updates to the Wolfi base image are
-merged and deployed automatically once the test passes; the rest wait for you.
+merged and deployed automatically once the test passes; the rest wait for you, with
+a reminder comment after three days.
 
 Changes to docs alone don't deploy. The production job prints only pass or fail,
 because these logs are public. For details, run `fly logs -a <APP>`.
