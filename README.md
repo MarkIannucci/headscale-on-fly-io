@@ -50,7 +50,7 @@ Merging to `main` then:
 
 Dependabot opens a PR for each image update. Updates to the Wolfi base image are
 merged and deployed automatically once the test passes; the rest wait for you. Any
-still open after three days get a reminder comment.
+still open after three days get a daily reminder comment.
 
 Changes to docs alone don't deploy. The production job prints only pass or fail,
 because these logs are public. For details, run `fly logs -a <APP>`.
