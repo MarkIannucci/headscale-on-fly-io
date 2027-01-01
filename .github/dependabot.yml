@@ -11,9 +11,12 @@ updates:
       # Every day; "daily" would skip weekends.
       interval: "cron"
       cronjob: "17 13 * * *" # UTC
-    # Dependabot waits 3 days after a release by default. Wolfi's "latest" can be
-    # rebuilt more often than that, so it might never be old enough to update.
+    # Wait 3 days after a release. Without default-days, this section sets the wait
+    # to 0. Dependabot can't tell how old ghcr.io images are, so Headscale updates
+    # don't wait. Wolfi's "latest" can be rebuilt more often than every 3 days, so
+    # it might never be old enough to update.
     cooldown:
+      default-days: 3
       exclude:
         - "chainguard/wolfi-base"
   - package-ecosystem: "github-actions"
